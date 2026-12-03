@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Court, { type CourtShot } from './Court';
 import { getPlayer, type Player } from './api';
+import GameDone from './GameDone';
 
 export default function GamePage() {
   const [player, setPlayer] = useState<Player | null>(null);
@@ -13,10 +14,7 @@ export default function GamePage() {
   const [guess, setGuess] = useState('');
   const [gameOver, setGameOver] = useState(false);
   const [guessResult, setGuessResult] = useState<string | null>(null);
-
-  const changeHints = (amount: number) => {
-    setHints((current) => Math.min(3, Math.max(0, current + amount)));
-  };
+  const [revealedStats, setRevealedStats] = useState<string[]>(['PTS', 'FG%']);
 
   const handleGuessSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -31,6 +29,7 @@ export default function GamePage() {
       setGameOver(true);
     } else {
       setGuessResult('Incorrect guess.');
+      setGameOver(guesses + 1 >= 3);
     }
 
     setGuess('');
@@ -42,6 +41,7 @@ export default function GamePage() {
 
     try {
       setPlayer(await getPlayer(signal));
+      setRevealedStats(['PTS', 'FG%']);
     } catch {
       if (!signal?.aborted) {
         setError('Could not load a player. Check that the backend is running, then try again.');
@@ -88,6 +88,13 @@ export default function GamePage() {
       shot_zone_basic: shot.shot_zone_basic,
     }));
 
+  const revealStat = (statName: string) => {
+    if (hints === 0 || revealedStats.includes(statName)) return;
+
+    setRevealedStats((current) => [...current, statName]);
+    setHints((current) => Math.max(0, current - 1));
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-white p-6 flex flex-col items-center">
       <h1 className="text-3xl font-bold tracking-tight text-orange-500">
@@ -101,52 +108,79 @@ export default function GamePage() {
       <div className="flex flex-wrap items-center justify-center gap-3 mb-5">
         <button
           onClick={() => setShowMakes(!showMakes)}
-          className={`px-4 py-1.5 rounded-full text-sm font-medium border transition ${
-            showMakes
-              ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-              : 'bg-slate-900 border-slate-700 text-slate-500'
-          }`}
+          className={`cursor-pointer px-4 py-1.5 rounded-full text-sm font-medium border transition duration-200 hover:-translate-y-0.5 ${showMakes
+            ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+            : 'bg-slate-900 border-slate-700 text-slate-500'}`}
         >
           ● Makes ({madeCount})
         </button>
 
         <button
           onClick={() => setShowMisses(!showMisses)}
-          className={`px-4 py-1.5 rounded-full text-sm font-medium border transition ${
-            showMisses
-              ? 'bg-rose-500/20 border-rose-500 text-rose-300'
-              : 'bg-slate-900 border-slate-700 text-slate-500'
-          }`}
+          className={`cursor-pointer px-4 py-1.5 rounded-full text-sm font-medium border transition duration-200 hover:-translate-y-0.5 ${showMisses
+            ? 'bg-rose-500/20 border-rose-500 text-rose-300'
+            : 'bg-slate-900 border-slate-700 text-slate-500'}`}
         >
           ✕ Misses ({missedCount})
         </button>
 
         <div className="flex items-center rounded-full border border-slate-800 bg-slate-900">
-          <button
-            type="button"
-            onClick={() => changeHints(-1)}
-            disabled={hints === 0}
-            aria-label="Remove one hint"
-            className="px-3 py-1.5 text-slate-300 disabled:cursor-not-allowed disabled:text-slate-600"
-          >
-            −
-          </button>
-          <span className="min-w-20 px-2 py-1.5 text-center text-xs font-mono text-slate-300">
+          <span className="px-4 py-1.5 rounded-full text-sm font-medium border transition">
             Hints ({hints})
           </span>
-          <button
-            type="button"
-            onClick={() => changeHints(1)}
-            disabled={hints === 3}
-            aria-label="Add one hint"
-            className="px-3 py-1.5 text-slate-300 disabled:cursor-not-allowed disabled:text-slate-600"
-          >
-            +
-          </button>
         </div>
       </div>
 
-      <Court shots={courtShots} />
+      <div className="grid w-full max-w-7xl grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+        <div className="h-full w-full min-w-0">
+          <Court shots={courtShots} />
+        </div>
+
+        <aside className="flex h-full w-full flex-col rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Season Stats
+          </h2>
+          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-5 gap-2 lg:grid-cols-2">
+            { [
+              { name: 'PTS', value: player.stats[0].points },
+              { name: 'FG%', value: `${player.stats[0].field_goal_pct}%` },
+              { name: '3P%', value: `${player.stats[0].three_point_pct}%` },
+              { name: 'FT%', value: `${player.stats[0].free_throw_pct}%` },
+              { name: 'AST', value: player.stats[0].assists },
+              { name: 'REB', value: player.stats[0].rebounds },
+              { name: 'STL', value: player.stats[0].steals },
+              { name: 'BLK', value: player.stats[0].blocks },
+              { name: 'TOV', value: player.stats[0].turnovers },
+              { name: 'MIN', value: player.stats[0].minutes },
+            ].map((stat) => {
+              const isRevealed = revealedStats.includes(stat.name);
+
+              return (
+                <button
+                  type="button"
+                  key={stat.name}
+                  onClick={() => revealStat(stat.name)}
+                  disabled={isRevealed || hints === 0}
+                  aria-label={isRevealed ? `${stat.name}: ${stat.value}` : `Reveal ${stat.name} for one hint`}
+                  className={`flex h-full min-h-12 items-center justify-between rounded-lg border px-3 py-2 text-left transition duration-200 ${
+                    isRevealed
+                      ? 'cursor-default border-emerald-500/50 bg-emerald-500/10'
+                      : 'cursor-pointer border-slate-700 bg-slate-800 hover:-translate-y-0.5 hover:border-orange-500 hover:bg-slate-800/80 disabled:cursor-not-allowed disabled:opacity-50'
+                  }`}
+                >
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    {stat.name}
+                  </span>
+                  <strong className={isRevealed ? 'text-base text-white' : 'text-slate-600'}>
+                    {isRevealed ? stat.value : '•••'}
+                  </strong>
+                </button>
+              );
+            }) }
+          </div>
+        </aside>
+      </div>
+
       <form
         onSubmit={handleGuessSubmit}
         className="mt-5 flex flex-col items-center gap-3 w-full max-w-sm"
@@ -167,11 +201,17 @@ export default function GamePage() {
           Submit Guess
         </button>
         {guessResult && (
-          <p className={gameOver ? 'text-emerald-300' : 'text-rose-300'}>
+          <p className={gameOver && guessResult === 'Correct!' ? 'text-emerald-400' : 'text-rose-400' }>
             {guessResult} {guesses > 0 && `(${guesses} ${guesses === 1 ? 'guess' : 'guesses'})`}
           </p>
         )}
       </form>
+      {gameOver && (
+        <GameDone
+          playerName={player.name}
+          correctGuess={guessResult === 'Correct!'}
+        />
+      )}
     </div>
   );
 }

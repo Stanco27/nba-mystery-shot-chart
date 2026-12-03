@@ -19,9 +19,9 @@ export default function Court({ shots }: CourtProps) {
   const hoveredShot = hoveredIdx !== null ? shots[hoveredIdx] : null;
 
   return (
-    <div className="w-full">
+    <div className="h-full w-full">
       {/* Basketball Court SVG */}
-      <div className="relative w-full max-w-2xl mx-auto">
+      <div className="relative h-full w-full mx-auto">
         {hoveredShot && (
           <div
             className={`absolute top-3 z-10 max-w-64 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs text-slate-200 shadow-lg pointer-events-none ${
@@ -43,7 +43,7 @@ export default function Court({ shots }: CourtProps) {
 
         <svg
           viewBox="-250 -52.5 500 470"
-          className="w-full h-auto rounded-xl bg-slate-900 border border-slate-800 shadow-2xl"
+          className="h-full w-full rounded-xl bg-slate-900 border border-slate-800 shadow-2xl"
         >
           {/* Outer Half-Court Boundary */}
           <rect x={-250} y={-52.5} width={500} height={470} fill="none" stroke={courtLineColor} strokeWidth={2} />
