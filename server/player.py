@@ -22,11 +22,12 @@ def get_random_starter_and_season():
     player_name = random_player["PLAYER_NAME"]
     team_abbr = random_player["TEAM_ABBREVIATION"]
     
-    print(f"🎯 Hit! Player ID: {player_id}")
-    print(f"📅 Random Season: {random_season} (Team: {team_abbr})")
-    print(f"🏀 Player Name: {player_name}")
+    print(f"Hit! Player ID: {player_id}")
+    print(f"Random Season: {random_season} (Team: {team_abbr})")
+    print(f"Player Name: {player_name}")
+    print(f"Team: {team_abbr}")
     
-    return player_id, random_season, player_name
+    return player_id, random_season, player_name, team_abbr
 
 def get_shot_chart(player_id, season):
     shot_data = shotchartdetail.ShotChartDetail(

@@ -11,13 +11,14 @@ def health_check():
 
 @app.route('/api/player', methods=['GET'])
 def get_player():
-    player_id, season, player_name = get_random_starter_and_season()
+    player_id, season, player_name, team_abbr = get_random_starter_and_season()
     try:
         shot_data, player_stats = get_shot_chart(player_id, season)
         return jsonify({
             "player_id": player_id,
             "season": season,
             "player_name": player_name,
+            "team_abbr": team_abbr,
             "shot_data": shot_data.to_dict(orient="records"),
             "player_stats": player_stats.to_dict(orient="records")
         })

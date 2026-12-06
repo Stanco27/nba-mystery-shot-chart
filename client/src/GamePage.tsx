@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import Court, { type CourtShot } from './Court';
 import { getPlayer, type Player } from './api';
 import GameDone from './GameDone';
 
 export default function GamePage() {
+  const { level } = useParams<{ level: string }>();
+  const levelName = level
+    ? level.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ')
+    : 'Unknown';
+
   const [player, setPlayer] = useState<Player | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +47,7 @@ export default function GamePage() {
 
     try {
       setPlayer(await getPlayer(signal));
-      setRevealedStats(['PTS', 'FG%']);
+      setRevealedStats(['PPG', 'FG%']);
     } catch {
       if (!signal?.aborted) {
         setError('Could not load a player. Check that the backend is running, then try again.');
@@ -65,9 +71,18 @@ export default function GamePage() {
         <h1 className="text-3xl font-bold tracking-tight text-orange-500">
           NBA Mystery Shot Chart
         </h1>
+        <p className="text-slate-400 mt-2">
+          Level: <span className="font-semibold text-white">{levelName}</span>
+        </p>
         <p className="text-slate-400 mt-4">
           {loading ? 'Loading player…' : error}
         </p>
+        <Link
+          to="/"
+          className="mt-6 rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:border-orange-500"
+        >
+          Back to Menu
+        </Link>
       </div>
     );
   }
@@ -101,7 +116,17 @@ export default function GamePage() {
         NBA Mystery Shot Chart
       </h1>
       <p className="text-slate-400 text-sm mt-1 mb-4">
-        {player.name} · {player.season}
+        Level: <span className="font-semibold text-white">{levelName}</span>
+      </p>
+      <Link
+        to="/"
+        className="mb-4 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-orange-500 hover:text-orange-300"
+      >
+        Back to Menu
+      </Link>
+
+      <p className="text-slate-400 text-sm mb-4">
+        Played for the {player.team_name} in the {player.season} season.
       </p>
       {error && <p className="text-rose-300 text-sm mb-4">{error}</p>}
 
@@ -142,12 +167,12 @@ export default function GamePage() {
           </h2>
           <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-5 gap-2 lg:grid-cols-2">
             { [
-              { name: 'PTS', value: player.stats[0].points },
+              { name: 'PPG', value: player.stats[0].points },
               { name: 'FG%', value: `${player.stats[0].field_goal_pct}%` },
               { name: '3P%', value: `${player.stats[0].three_point_pct}%` },
               { name: 'FT%', value: `${player.stats[0].free_throw_pct}%` },
-              { name: 'AST', value: player.stats[0].assists },
-              { name: 'REB', value: player.stats[0].rebounds },
+              { name: 'APG', value: player.stats[0].assists },
+              { name: 'RPG', value: player.stats[0].rebounds },
               { name: 'STL', value: player.stats[0].steals },
               { name: 'BLK', value: player.stats[0].blocks },
               { name: 'TOV', value: player.stats[0].turnovers },

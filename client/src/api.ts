@@ -31,11 +31,13 @@ export interface Player {
     name: string;
     season: string;
     stats: PlayerStats[];
+    team_name: string;
     playerStats: PlayerStats[];
     shots: Shot[];
 }
 
 interface PlayerResponse {
+    team_abbr: string;
     player_id: number;
     player_name: string;
     season: string;
@@ -95,6 +97,7 @@ export const getPlayer = async (signal?: AbortSignal): Promise<Player> => {
         }));
 
         return {
+            team_name: data.team_abbr,
             id: data.player_id,
             name: data.player_name,
             season: data.season,
