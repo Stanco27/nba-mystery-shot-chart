@@ -32,8 +32,11 @@ export interface Player {
     season: string;
     stats: PlayerStats[];
     team_name: string;
+    team_id: number;
+    team_logo_url: string;
     playerStats: PlayerStats[];
     shots: Shot[];
+    top_team_players: string[];
 }
 
 interface PlayerResponse {
@@ -41,6 +44,7 @@ interface PlayerResponse {
     player_id: number;
     player_name: string;
     season: string;
+    top_team_players: string[];
     player_stats: {
         SEASON: string;
         PTS: number;
@@ -65,6 +69,8 @@ interface PlayerResponse {
         LOC_X: number;
         LOC_Y: number;
     }[];
+    team_id: number;
+    team_logo_url: string;
 }
 
 const api = axios.create({
@@ -74,9 +80,15 @@ const api = axios.create({
     },
 });
 
-export const getPlayer = async (signal?: AbortSignal): Promise<Player> => {
+export const getPlayer = async (
+    signal?: AbortSignal,
+    type: 'starter' | 'key-player' = 'starter'
+): Promise<Player> => {
     try {
-        const response = await api.get<PlayerResponse>('/player', { signal });
+        const response = await api.get<PlayerResponse>('/player', {
+            signal,
+            params: { type },
+        });
         const data = response.data;
 
         const stats = data.player_stats.map((stat) => ({
@@ -103,6 +115,7 @@ export const getPlayer = async (signal?: AbortSignal): Promise<Player> => {
             season: data.season,
             stats,
             playerStats: stats,
+            top_team_players: data.top_team_players,
             shots: data.shot_data.map((shot) => ({
                 shot_made_flag: shot.SHOT_MADE_FLAG,
                 action_type: shot.ACTION_TYPE,
@@ -111,6 +124,8 @@ export const getPlayer = async (signal?: AbortSignal): Promise<Player> => {
                 loc_x: shot.LOC_X,
                 loc_y: shot.LOC_Y,
             })),
+            team_id: data.team_id,
+            team_logo_url: data.team_logo_url,
         };
     }
     catch (error) {

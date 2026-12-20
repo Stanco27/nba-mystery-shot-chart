@@ -21,13 +21,14 @@ def get_random_starter_and_season():
     player_id = int(random_player["PLAYER_ID"])
     player_name = random_player["PLAYER_NAME"]
     team_abbr = random_player["TEAM_ABBREVIATION"]
+    team_id = int(random_player["TEAM_ID"])
     
     print(f"Hit! Player ID: {player_id}")
     print(f"Random Season: {random_season} (Team: {team_abbr})")
     print(f"Player Name: {player_name}")
     print(f"Team: {team_abbr}")
     
-    return player_id, random_season, player_name, team_abbr
+    return player_id, random_season, player_name, team_abbr, team_id
 
 def get_shot_chart(player_id, season):
     shot_data = shotchartdetail.ShotChartDetail(
@@ -66,6 +67,66 @@ def get_shot_chart(player_id, season):
     
     return df_shots, df_player_stats_average
 
+def get_top_team_players_by_minutes(season, team_abbr, limit=7):
+    """Return the top N players on a team for a season by average minutes."""
+    stats = leaguedashplayerstats.LeagueDashPlayerStats(
+        season=season,
+        per_mode_detailed="PerGame"
+    )
+    df = stats.get_data_frames()[0]
+
+    team_df = df[
+        (df["TEAM_ABBREVIATION"] == team_abbr)
+        & (df["GP"] >= 20)
+    ].copy()
+
+    team_df = team_df.sort_values("MIN", ascending=False)
+    return team_df.head(limit)["PLAYER_NAME"].tolist()
+
+
+def get_random_key_player_and_season(start_year=2005, end_year=2025):
+    """Choose a random player who was in the top seven in minutes for their team."""
+    seasons = generate_seasons(start_year, end_year)
+
+    for _ in range(10):
+        random_season = random.choice(seasons)
+        stats = leaguedashplayerstats.LeagueDashPlayerStats(
+            season=random_season,
+            per_mode_detailed="PerGame"
+        )
+        df = stats.get_data_frames()[0]
+
+        eligible = df[(df["GP"] >= 20)].copy()
+        if eligible.empty:
+            continue
+
+        # Rank players within each team using average minutes per game.
+        eligible["TEAM_MINUTES_RANK"] = (
+            eligible.groupby("TEAM_ABBREVIATION")["MIN"]
+            .rank(method="first", ascending=False)
+        )
+        key_players = eligible[
+            (eligible["TEAM_MINUTES_RANK"] <= 7)
+        ]
+
+        if key_players.empty:
+            continue
+
+        random_player = key_players.sample(n=1).iloc[0]
+        player_id = int(random_player["PLAYER_ID"])
+        player_name = random_player["PLAYER_NAME"]
+        team_abbr = random_player["TEAM_ABBREVIATION"]
+        team_id = int(random_player["TEAM_ID"])
+
+        print(f"Hit! Key Player ID: {player_id}")
+        print(f"Random Season: {random_season} (Team: {team_abbr})")
+        print(f"Player Name: {player_name}")
+        print(f"Team: {team_abbr}")
+
+        return player_id, random_season, player_name, team_abbr, team_id
+
+    raise RuntimeError("Could not find an eligible key player")
+
 if __name__ == "__main__":
-    player_id, season, player_name = get_random_starter_and_season()
+    player_id, season, player_name, team_abbr, team_id = get_random_starter_and_season()
     get_shot_chart(player_id, season)

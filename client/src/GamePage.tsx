@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Court, { type CourtShot } from './Court';
 import { getPlayer, type Player } from './api';
@@ -21,6 +21,7 @@ export default function GamePage() {
   const [gameOver, setGameOver] = useState(false);
   const [guessResult, setGuessResult] = useState<string | null>(null);
   const [revealedStats, setRevealedStats] = useState<string[]>(['PTS', 'FG%']);
+  const [disabledChoices, setDisabledChoices] = useState<string[]>([]);
 
   const handleGuessSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -41,13 +42,41 @@ export default function GamePage() {
     setGuess('');
   };
 
+  const handleCasualGuess = (selectedName: string) => {
+    if (!player || gameOver) return;
+
+    const nextGuessCount = guesses + 1;
+    setGuesses(nextGuessCount);
+
+    if (selectedName.toLowerCase() === player.name.toLowerCase()) {
+      setGuessResult('Correct!');
+      setGameOver(true);
+    } else {
+      setGuessResult('Incorrect guess.');
+      setDisabledChoices((current) =>
+        current.includes(selectedName) ? current : [...current, selectedName]
+      );
+      setGameOver(nextGuessCount >= 3);
+    }
+  };
+
   const loadPlayer = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
 
     try {
-      setPlayer(await getPlayer(signal));
+      setPlayer(await getPlayer(
+        signal,
+        level === 'casual' || level === 'intermediate'
+          ? 'key-player'
+          : 'starter'
+      ));
       setRevealedStats(['PPG', 'FG%']);
+      setDisabledChoices([]);
+      setGuesses(0);
+      setGuess('');
+      setGameOver(false);
+      setGuessResult(null);
     } catch {
       if (!signal?.aborted) {
         setError('Could not load a player. Check that the backend is running, then try again.');
@@ -57,13 +86,24 @@ export default function GamePage() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [level]);
 
   useEffect(() => {
     const controller = new AbortController();
     void loadPlayer(controller.signal);
     return () => controller.abort();
   }, [loadPlayer]);
+
+  const casualChoices = useMemo(() => {
+    const choices = [...(player?.top_team_players ?? [])];
+
+    for (let index = choices.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [choices[index], choices[randomIndex]] = [choices[randomIndex], choices[index]];
+    }
+
+    return choices;
+  }, [player]);
 
   if (!player) {
     return (
@@ -125,9 +165,17 @@ export default function GamePage() {
         Back to Menu
       </Link>
 
-      <p className="text-slate-400 text-sm mb-4">
-        Played for the {player.team_name} in the {player.season} season.
-      </p>
+      <div className="mb-4 flex items-center gap-3 text-sm text-slate-400">
+        <img
+          src={player.team_logo_url}
+          alt={`${player.team_name} logo`}
+          className="h-12 w-12 object-contain"
+        />
+        <p>
+          Played for the <span className="font-semibold text-slate-200">{player.team_name}</span>{' '}
+          in the <span className="font-semibold text-slate-200">{player.season}</span> season.
+        </p>
+      </div>
       {error && <p className="text-rose-300 text-sm mb-4">{error}</p>}
 
       <div className="flex flex-wrap items-center justify-center gap-3 mb-5">
@@ -154,11 +202,51 @@ export default function GamePage() {
             Hints ({hints})
           </span>
         </div>
+
+        {level === 'casual' && (
+          <div className="hidden flex-wrap items-center justify-center gap-2 lg:flex">
+            {casualChoices.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => handleCasualGuess(name)}
+                disabled={gameOver || disabledChoices.includes(name)}
+                className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+                  disabledChoices.includes(name)
+                    ? 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-600 line-through'
+                    : 'border-orange-500 bg-orange-500/20 text-orange-300 hover:-translate-y-0.5 hover:bg-orange-500/30'
+                } disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {level !== 'casual' && (
+          <form onSubmit={handleGuessSubmit} className="hidden items-center gap-2 lg:flex">
+            <input
+              type="text"
+              value={guess}
+              onChange={(e) => setGuess(e.target.value)}
+              placeholder="Enter your guess..."
+              disabled={gameOver}
+              className="w-44 rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-sm text-slate-300 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={gameOver || guess.trim().length === 0}
+              className="rounded-lg border border-orange-500 bg-orange-500/20 px-3 py-1.5 text-sm font-medium text-orange-300 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Submit
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="grid w-full max-w-7xl grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
         <div className="h-full w-full min-w-0">
-          <Court shots={courtShots} />
+          <Court shots={courtShots} teamLogoUrl={player.team_logo_url} />
         </div>
 
         <aside className="flex h-full w-full flex-col rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">
@@ -206,36 +294,67 @@ export default function GamePage() {
         </aside>
       </div>
 
-      <form
-        onSubmit={handleGuessSubmit}
-        className="mt-5 flex flex-col items-center gap-3 w-full max-w-sm"
-      >
-        <input
-          type="text"
-          value={guess}
-          onChange={(e) => setGuess(e.target.value)}
-          placeholder="Enter your guess..."
-          disabled={gameOver}
-          className="w-full rounded-lg px-4 py-2 bg-slate-800 text-slate-300 placeholder:text-slate-500 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-        />
-        <button
-          type="submit"
-          disabled={gameOver || guess.trim().length === 0}
-          className="rounded-lg border border-orange-500 bg-orange-500/20 px-4 py-2 text-sm font-medium text-orange-300 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Submit Guess
-        </button>
-        {guessResult && (
-          <p className={gameOver && guessResult === 'Correct!' ? 'text-emerald-400' : 'text-rose-400' }>
-            {guessResult} {guesses > 0 && `(${guesses} ${guesses === 1 ? 'guess' : 'guesses'})`}
-          </p>
-        )}
-      </form>
+      {level === 'casual' && guessResult && (
+        <p className={`mb-4 text-sm ${gameOver && guessResult === 'Correct!' ? 'text-emerald-400' : 'text-rose-400'}`}>
+          {guessResult} {guesses > 0 && `(${guesses} ${guesses === 1 ? 'guess' : 'guesses'})`}
+        </p>
+      )}
+      {level !== 'casual' && guessResult && (
+        <p className={gameOver && guessResult === 'Correct!' ? 'text-emerald-400' : 'text-rose-400'}>
+          {guessResult} {guesses > 0 && `(${guesses} ${guesses === 1 ? 'guess' : 'guesses'})`}
+        </p>
+      )}
       {gameOver && (
         <GameDone
           playerName={player.name}
           correctGuess={guessResult === 'Correct!'}
         />
+      )}
+
+      {level === 'casual' && (
+        <div className="mt-5 flex flex-col items-center gap-3 w-full max-w-sm lg:hidden">
+          <p className="text-slate-400 text-sm mb-1">Guess the player's name:</p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {casualChoices.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => handleCasualGuess(name)}
+                disabled={gameOver || disabledChoices.includes(name)}
+                className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+                  disabledChoices.includes(name)
+                    ? 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-600 line-through'
+                    : 'border-orange-500 bg-orange-500/20 text-orange-300 hover:bg-orange-500/30'
+                } disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {level !== 'casual' && (
+        <form
+          onSubmit={handleGuessSubmit}
+          className="mt-5 flex flex-col items-center gap-3 w-full max-w-sm lg:hidden"
+        >
+          <input
+            type="text"
+            value={guess}
+            onChange={(e) => setGuess(e.target.value)}
+            placeholder="Enter your guess..."
+            disabled={gameOver}
+            className="w-full rounded-lg px-4 py-2 bg-slate-800 text-slate-300 placeholder:text-slate-500 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+          <button
+            type="submit"
+            disabled={gameOver || guess.trim().length === 0}
+            className="rounded-lg border border-orange-500 bg-orange-500/20 px-4 py-2 text-sm font-medium text-orange-300 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Submit Guess
+          </button>
+        </form>
       )}
     </div>
   );

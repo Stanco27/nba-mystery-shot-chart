@@ -11,9 +11,10 @@ export interface CourtShot {
 
 interface CourtProps {
   shots: CourtShot[];
+  teamLogoUrl?: string;
 }
 
-export default function Court({ shots }: CourtProps) {
+export default function Court({ shots, teamLogoUrl }: CourtProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const courtLineColor = '#475569';
   const hoveredShot = hoveredIdx !== null ? shots[hoveredIdx] : null;
@@ -64,12 +65,19 @@ export default function Court({ shots }: CourtProps) {
           {/* Three-Point Line */}
           <path d="M -220 -52.5 L -220 89.48 A 237.5 237.5 0 0 0 220 89.48 L 220 -52.5" fill="none" stroke={courtLineColor} strokeWidth={2} />
 
-          {/* Center Court Circle */}
-          <path d="M -60 417.5 A 60 60 0 0 1 60 417.5" fill="none" stroke={courtLineColor} strokeWidth={2} />
-
-          {/* Backboard & Rim */}
-          <line x1={-30} y1={-12.5} x2={30} y2={-12.5} stroke="#94a3b8" strokeWidth={3} />
-          <circle cx={0} cy={0} r={7.5} fill="none" stroke="#f97316" strokeWidth={2.5} />
+          {/* Center Court Team Logo */}
+          {teamLogoUrl && (
+            <image
+              href={teamLogoUrl}
+              x={-105}
+              y={312.5}
+              width={210}
+              height={210}
+              preserveAspectRatio="xMidYMid meet"
+              opacity={0.75}
+              pointerEvents="none"
+            />
+          )}
 
           {/* Shot Markers */}
           <g>
